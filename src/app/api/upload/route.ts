@@ -10,6 +10,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!session) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
+  if (!isAdminUser(session.u)) {
+    return NextResponse.json({ error: "Acesso negado." }, { status: 403 });
+  }
+
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return NextResponse.json({ error: "Blob não configurado no servidor (BLOB_READ_WRITE_TOKEN ausente). Conecte um Blob Store na Vercel." }, { status: 500 });
+  }
 
   const body = (await request.json()) as HandleUploadBody;
 

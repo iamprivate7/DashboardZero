@@ -182,11 +182,18 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
           },
         });
         ok++;
-      } catch (e) { console.error("upload failed", e); fail++; }
+      } catch (e) {
+        console.error("upload failed", e);
+        fail++;
+        if (fail === 1) {
+          const msg = e instanceof Error ? e.message : String(e);
+          setError(msg || "Falha no upload.");
+        }
+      }
     }
     setUploading(false); setUploadProgress(null);
     if (ok > 0) setNotice(`${ok} arquivo(s) enviado(s) com sucesso${fail ? `, ${fail} falharam` : ""}.`);
-    if (fail > 0 && ok === 0) setError("Não foi possível enviar os arquivos. Verifique a configuração do Blob na Vercel.");
+    if (fail > 0 && ok === 0 && !error) setError("Não foi possível enviar os arquivos. Verifique a configuração do Blob na Vercel.");
     await loadFiles();
   }
   function onInputChange(e: React.ChangeEvent<HTMLInputElement>) { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }
