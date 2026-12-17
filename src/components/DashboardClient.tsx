@@ -59,6 +59,7 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
   const [copied, setCopied] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
+  const exeInputRef = useRef<HTMLInputElement>(null);
 
   const [profile, setProfile] = useState<Profile>({ username, displayName: username, avatarData: null, role: "user" });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -126,15 +127,16 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
     }
   }, []);
 
-  const filtered = useMemo(() => {
+  const drawerFiles = useMemo(() => {
+    const base = files.filter((f) => kindOf(f.pathname) !== "exe");
     const q = query.trim().toLowerCase();
-    if (!q) return files;
-    return files.filter((f) => displayNameFromPath(f.pathname).toLowerCase().includes(q));
+    if (!q) return base;
+    return base.filter((f) => displayNameFromPath(f.pathname).toLowerCase().includes(q));
   }, [files, query]);
 
   const hostFiles = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const base = files.filter((f) => { const k = kindOf(f.pathname); return k === "exe" || k === "zip"; });
+    const base = files.filter((f) => kindOf(f.pathname) === "exe");
     if (!q) return base;
     return base.filter((f) => displayNameFromPath(f.pathname).toLowerCase().includes(q));
   }, [files, query]);
@@ -158,6 +160,7 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
 
   function pickFiles() { inputRef.current?.click(); }
   function pickFolder() { folderRef.current?.click(); }
+  function pickExe() { exeInputRef.current?.click(); }
 
   async function uploadFiles(fileList: FileList | File[]) {
     if (!effectiveAdmin) { setError("Acesso negado."); return; }
@@ -380,14 +383,14 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5Z" stroke="currentColor" strokeWidth="1.6"/><path d="M3 9h18M9 13h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
                       </span>
                       <span className="quick-card-title">Gaveta</span>
-                      <span className="quick-card-desc">Guarde e organize seus projetos, pastas e arquivos.</span>
+                      <span className="quick-card-desc">Guarde e organize seus projetos e arquivos (Gaveta).</span>
                     </button>
                     <button className="quick-card" onClick={() => setTab("hospedagem")}>
                       <span className="quick-card-icon" aria-hidden="true">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0 4-4m-4 4-4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/><path d="M4 17v2h16v-2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
                       </span>
                       <span className="quick-card-title">Hospedagem</span>
-                      <span className="quick-card-desc">Veja links públicos dos seus .zip e .exe para download.</span>
+                      <span className="quick-card-desc">Hospede seus .exe e copie o link público.</span>
                     </button>
                     <button className="quick-card" onClick={() => { setMenuOpen(false); setEditName(profile.displayName); setEditAvatar(profile.avatarData); setProfileMsg(null); setProfileOpen(true); }}>
                       <span className="quick-card-icon" aria-hidden="true">
@@ -451,7 +454,7 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
 
               {loading ? (
                 <div className="empty"><span className="spinner big" aria-hidden="true" /><p>Carregando arquivos...</p></div>
-              ) : filtered.length === 0 ? (
+              ) : drawerFiles.length === 0 ? (
                 <div className="empty">
                   <div className="empty-icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" strokeWidth="1.4"/></svg></div>
                   <p className="empty-title">{query ? "Nenhum arquivo encontrado" : "Nenhum projeto ainda"}</p>
@@ -461,7 +464,7 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
               ) : (
                 <div className="file-list">
                   <div className="file-list-head"><span className="col-name">Nome</span><span className="col-size">Tamanho</span><span className="col-date">Enviado em</span><span className="col-actions">Ações</span></div>
-                  {filtered.map((file) => {
+                  {drawerFiles.map((file) => {
                     const name = displayNameFromPath(file.pathname);
                     const kind = kindOf(name);
                     return (
@@ -495,11 +498,12 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
               <div>
                 <p className="eyebrow">Hospedagem de arquivos</p>
                 <h1 className="page-title">Hospedagem</h1>
-                <p className="page-sub">Gerencie os arquivos disponíveis para download/hospedagem. Copie o link público de cada arquivo.</p>
+                <p className="page-sub">Hospede seus .exe e copie o link público para download.</p>
               </div>
               <div className="header-actions">
-                <button className="btn-primary" onClick={() => { setTab("gaveta"); setTimeout(pickFiles, 100); }}>Enviar arquivos</button>
+                <button className="btn-primary" onClick={pickExe} disabled={uploading}>Hospedar .exe</button>
               </div>
+              <input ref={exeInputRef} type="file" multiple accept=".exe" onChange={onInputChange} style={{ display: "none" }} />
             </section>
 
             {error && <div className="banner banner-error" role="alert">{error}</div>}
@@ -507,16 +511,11 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
 
             <section className="dropzone">
               <div className="dropzone-top">
-                <div><h2 className="section-title">Arquivos hospedados</h2><p className="section-sub">Seus .zip e .exe ficam disponíveis com link público para download.</p></div>
+                <div><h2 className="section-title">Arquivos hospedados</h2><p className="section-sub">Somente .exe aparecem aqui. Seus projetos/arquivos ficam na Gaveta.</p></div>
                 <div className="search-wrap">
                   <svg className="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.6"/><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
                   <input className="search-input" placeholder="Buscar hospedagem..." value={query} onChange={(e) => setQuery(e.target.value)} />
                 </div>
-              </div>
-
-              <div className="host-note">
-                <span className="host-note-dot" aria-hidden="true" />
-                <p><strong>Disponível para download.</strong> A Vercel hospeda os arquivos com link público, mas não executa binários <code>.exe</code> como processo. Para rodar um .exe 24/7 é preciso um VPS Windows.</p>
               </div>
 
               {loading ? (
@@ -525,8 +524,8 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
                 <div className="empty">
                   <div className="empty-icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v10m0 0 4-4m-4 4-4-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/><path d="M5 17v2h14v-2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg></div>
                   <p className="empty-title">Nada hospedado ainda</p>
-                  <p className="empty-sub">Envie um .zip ou .exe na Gaveta e ele aparecerá aqui para compartilhar.</p>
-                  <button className="btn-primary" onClick={() => setTab("gaveta")} style={{ marginTop: 8 }}>Ir para Gaveta</button>
+                  <p className="empty-sub">Envie um .exe para gerar o link de download.</p>
+                  <button className="btn-primary" onClick={pickExe} style={{ marginTop: 8 }}>Hospedar .exe</button>
                 </div>
               ) : (
                 <div className="host-list">
@@ -538,7 +537,7 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
                       <div className="host-card" key={file.url}>
                         <div className="host-card-top">
                           <div className="host-card-name">
-                            <span className={`file-badge badge-${kind}`}>{kind === "zip" ? "ZIP" : "EXE"}</span>
+                            <span className={`file-badge badge-${kind}`}>EXE</span>
                             <div className="host-name-wrap">
                               <span className="file-name" title={name}>{name}</span>
                               <span className="host-meta">{formatBytes(file.size)} • {formatDate(file.uploadedAt)}</span>
