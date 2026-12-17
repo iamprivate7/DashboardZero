@@ -1,7 +1,8 @@
 ﻿import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, verifySessionToken, getAuthConfig } from "@/lib/auth";
-import { ensureProfile, getDb, updateProfile } from "@/lib/db";
+import { ensureProfile, getDb, updateProfile, getProfile } from "@/lib/db";
+import { isAdminUser } from "@/lib/admin";
 
 export const runtime = "nodejs";
 
@@ -11,24 +12,25 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   const { user: adminUser } = getAuthConfig();
-  const role = session.u === adminUser ? "owner" : "user";
+  const defaultRole = session.u === adminUser ? "owner" : "user";
 
   try {
     getDb();
-    const profile = ensureProfile(session.u, role);
+    const profile = ensureProfile(session.u, defaultRole);
+    const resolvedRole = isAdminUser(session.u) ? (profile.role || defaultRole) : (profile.role || "user");
     return NextResponse.json({
       username: session.u,
       displayName: profile.display_name || session.u,
       avatarData: profile.avatar_data || null,
-      role: profile.role || role,
+      role: resolvedRole,
     });
   } catch {
-    // fallback if DB unavailable
+    const fallbackRole = session.u === adminUser ? "owner" : "user";
     return NextResponse.json({
       username: session.u,
       displayName: session.u,
       avatarData: null,
-      role,
+      role: fallbackRole,
     });
   }
 }
@@ -78,12 +80,13 @@ export async function POST(request: Request) {
       display_name: displayName || undefined,
       avatar_data: avatarData,
     });
+    const resolvedRole = isAdminUser(session.u) ? (updated?.role || role) : (updated?.role || "user");
     return NextResponse.json({
       ok: true,
       username: session.u,
       displayName: updated?.display_name || session.u,
       avatarData: updated?.avatar_data || null,
-      role: updated?.role || role,
+      role: resolvedRole,
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Erro ao salvar perfil.";

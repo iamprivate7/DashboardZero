@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
+import { isAdminUser } from "@/lib/admin";
 
 export async function POST(request: Request): Promise<NextResponse> {
   const cookieStore = await cookies();

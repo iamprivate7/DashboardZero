@@ -2,6 +2,7 @@
 import { cookies } from "next/headers";
 import { list, del } from "@vercel/blob";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
+import { isAdminUser } from "@/lib/admin";
 
 export async function GET() {
   const cookieStore = await cookies();

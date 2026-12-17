@@ -38,3 +38,5 @@ next-env.d.ts
 # local db
 data/
 *.db
+.vercel
+.env*

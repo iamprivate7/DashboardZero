@@ -43,7 +43,7 @@ function getGreeting() {
   return "Boa noite";
 }
 
-export function DashboardClient({ username }: { username: string }) {
+export function DashboardClient({ username, isAdmin }: { username: string; isAdmin: boolean }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("dashboard");
   const [files, setFiles] = useState<BlobFile[]>([]);
@@ -116,7 +116,9 @@ export function DashboardClient({ username }: { username: string }) {
     }
   }, []);
 
-  useEffect(() => { loadFiles(); }, [loadFiles]);
+  // server gate is source of truth; use profile.role after load to avoid locking admins due to stale client prop
+  const effectiveAdmin = isAdmin || profile.role === "admin" || profile.role === "owner";
+  useEffect(() => { if (effectiveAdmin) loadFiles(); else setLoading(false); }, [loadFiles, effectiveAdmin]);
   useEffect(() => {
     if (folderRef.current) {
       folderRef.current.setAttribute("webkitdirectory", "");
@@ -158,6 +160,7 @@ export function DashboardClient({ username }: { username: string }) {
   function pickFolder() { folderRef.current?.click(); }
 
   async function uploadFiles(fileList: FileList | File[]) {
+    if (!effectiveAdmin) { setError("Acesso negado."); return; }
     const items = Array.from(fileList);
     if (items.length === 0) return;
     setError(null); setNotice(null); setUploading(true);
@@ -254,11 +257,13 @@ export function DashboardClient({ username }: { username: string }) {
     }
   }
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "dashboard", label: "Dashboard" },
-    { id: "gaveta", label: "Gaveta" },
-    { id: "hospedagem", label: "Hospedagem" },
-  ];
+  const tabs: { id: Tab; label: string }[] = effectiveAdmin
+    ? [
+        { id: "dashboard", label: "Dashboard" },
+        { id: "gaveta", label: "Gaveta" },
+        { id: "hospedagem", label: "Hospedagem" },
+      ]
+    : [{ id: "dashboard", label: "Dashboard" }];
 
   const shownName = profile.displayName || profile.username;
   const avatarLetter = (shownName || "U").slice(0, 1).toUpperCase();
@@ -282,7 +287,7 @@ export function DashboardClient({ username }: { username: string }) {
         </nav>
 
         <div className="topbar-right">
-          {(profile.role === "owner" || profile.role === "admin") && (
+          {effectiveAdmin && (
             <button className="btn-ghost admin-top-btn" onClick={() => router.push("/admin")} title="Painel Admin">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 20 6v5c0 5.25-3.4 8.74-8 10-4.6-1.26-8-4.75-8-10V6l8-3Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/><path d="m9 12 2 2 4-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
               <span className="btn-ghost-text">Admin</span>
@@ -337,7 +342,7 @@ export function DashboardClient({ username }: { username: string }) {
                 <div>
                   <p className="eyebrow">Dashboard</p>
                   <h1 className="page-title welcome-title">{greeting}, <span className="welcome-name">{shownName}</span></h1>
-                  <p className="page-sub">Bem-vindo ao seu espaço no ZeroMs. Aqui você vê o resumo da sua conta.</p>
+                  <p className="page-sub">{effectiveAdmin ? "Bem-vindo ao seu espaço no ZeroMs. Aqui você vê o resumo da sua conta." : "Sua conta está conectada."}</p>
                 </div>
               </div>
               <div className="welcome-pill">
@@ -346,44 +351,55 @@ export function DashboardClient({ username }: { username: string }) {
               </div>
             </section>
 
-            <section className="stats">
-              <div className="stat-card"><span className="stat-label">Total de arquivos</span><span className="stat-value">{stats.count}</span></div>
-              <div className="stat-card"><span className="stat-label">Espaço usado</span><span className="stat-value">{formatBytes(stats.totalSize)}</span></div>
-              <div className="stat-card"><span className="stat-label">Arquivos .zip</span><span className="stat-value">{stats.zips}</span></div>
-              <div className="stat-card"><span className="stat-label">Arquivos .exe</span><span className="stat-value">{stats.exes}</span></div>
-            </section>
+            {effectiveAdmin ? (
+              <>
+                <section className="stats">
+                  <div className="stat-card"><span className="stat-label">Total de arquivos</span><span className="stat-value">{stats.count}</span></div>
+                  <div className="stat-card"><span className="stat-label">Espaço usado</span><span className="stat-value">{formatBytes(stats.totalSize)}</span></div>
+                  <div className="stat-card"><span className="stat-label">Arquivos .zip</span><span className="stat-value">{stats.zips}</span></div>
+                  <div className="stat-card"><span className="stat-label">Arquivos .exe</span><span className="stat-value">{stats.exes}</span></div>
+                </section>
 
-            <section className="dropzone">
-              <div className="dropzone-top">
-                <div>
-                  <h2 className="section-title">Resumo rápido</h2>
-                  <p className="section-sub">Acesse suas áreas principais.</p>
+                <section className="dropzone">
+                  <div className="dropzone-top">
+                    <div>
+                      <h2 className="section-title">Resumo rápido</h2>
+                      <p className="section-sub">Acesse suas áreas principais.</p>
+                    </div>
+                  </div>
+                  <div className="quick-actions">
+                    <button className="quick-card" onClick={() => setTab("gaveta")}>
+                      <span className="quick-card-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5Z" stroke="currentColor" strokeWidth="1.6"/><path d="M3 9h18M9 13h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
+                      </span>
+                      <span className="quick-card-title">Gaveta</span>
+                      <span className="quick-card-desc">Guarde e organize seus projetos, pastas e arquivos.</span>
+                    </button>
+                    <button className="quick-card" onClick={() => setTab("hospedagem")}>
+                      <span className="quick-card-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0 4-4m-4 4-4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/><path d="M4 17v2h16v-2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
+                      </span>
+                      <span className="quick-card-title">Hospedagem</span>
+                      <span className="quick-card-desc">Veja links públicos dos seus .zip e .exe para download.</span>
+                    </button>
+                    <button className="quick-card" onClick={() => { setMenuOpen(false); setEditName(profile.displayName); setEditAvatar(profile.avatarData); setProfileMsg(null); setProfileOpen(true); }}>
+                      <span className="quick-card-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M20 21a8 8 0 0 0-16 0" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/><circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.6"/></svg>
+                      </span>
+                      <span className="quick-card-title">Perfil</span>
+                      <span className="quick-card-desc">Altere seu nome de exibição e sua foto.</span>
+                    </button>
+                  </div>
+                </section>
+              </>
+            ) : (
+              <section className="dropzone">
+                <div className="empty">
+                  <p className="empty-title">Acesso restrito</p>
+                  <p className="empty-sub">Sua conta não tem permissão de administrador. Aguarde um admin liberar o acesso.</p>
                 </div>
-              </div>
-              <div className="quick-actions">
-                <button className="quick-card" onClick={() => setTab("gaveta")}>
-                  <span className="quick-card-icon" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5Z" stroke="currentColor" strokeWidth="1.6"/><path d="M3 9h18M9 13h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
-                  </span>
-                  <span className="quick-card-title">Gaveta</span>
-                  <span className="quick-card-desc">Guarde e organize seus projetos, pastas e arquivos.</span>
-                </button>
-                <button className="quick-card" onClick={() => setTab("hospedagem")}>
-                  <span className="quick-card-icon" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0 4-4m-4 4-4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/><path d="M4 17v2h16v-2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
-                  </span>
-                  <span className="quick-card-title">Hospedagem</span>
-                  <span className="quick-card-desc">Veja links públicos dos seus .zip e .exe para download.</span>
-                </button>
-                <button className="quick-card" onClick={() => { setMenuOpen(false); setEditName(profile.displayName); setEditAvatar(profile.avatarData); setProfileMsg(null); setProfileOpen(true); }}>
-                  <span className="quick-card-icon" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M20 21a8 8 0 0 0-16 0" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/><circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.6"/></svg>
-                  </span>
-                  <span className="quick-card-title">Perfil</span>
-                  <span className="quick-card-desc">Altere seu nome de exibição e sua foto.</span>
-                </button>
-              </div>
-            </section>
+              </section>
+            )}
           </>
         )}
 
