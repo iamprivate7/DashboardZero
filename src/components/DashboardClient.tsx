@@ -26,7 +26,7 @@ function formatDate(iso: string) {
   try { return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); } catch { return iso; }
 }
 function displayNameFromPath(pathname: string) {
-  const base = pathname.replace(/^projects\//, "");
+  const base = pathname.replace(/^(projects|zeroms)\//, "");
   return base.replace(/-[A-Za-z0-9]{20,}(?=\.[^.]+$)/, "");
 }
 function kindOf(name: string) {
@@ -173,7 +173,7 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
       const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
       const path = rel && rel.length > 0 ? rel : file.name;
       const safePath = path.replace(/[^a-zA-Z0-9._\-\/ ]/g, "_");
-      const pathname = `projects/${safePath}`;
+      const pathname = `zeroms/${safePath}`;
       setUploadProgress({ name: path, pct: Math.round((i / items.length) * 100) });
       try {
         await upload(pathname, file, {
@@ -549,6 +549,7 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
                           <input className="host-link-input" value={link} readOnly onFocus={(e) => e.target.select()} />
                           <button className="btn-secondary btn-copy" onClick={() => copyLink(file)}>{copied === file.url ? "Copiado!" : "Copiar link"}</button>
                           <a className="btn-primary btn-open" href={link} target="_blank" rel="noreferrer">Abrir</a>
+                          <button className="btn-secondary btn-copy" onClick={() => handleDelete(file)} disabled={deleting === file.url}>{deleting === file.url ? "..." : "Excluir"}</button>
                         </div>
                       </div>
                     );

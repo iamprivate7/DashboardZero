@@ -19,7 +19,11 @@ export async function GET() {
   }
 
   try {
-    const { blobs } = await list({ prefix: "projects/", limit: 1000 });
+    const [p1, p2] = await Promise.all([
+      list({ prefix: "projects/", limit: 1000 }),
+      list({ prefix: "zeroms/", limit: 1000 }),
+    ]);
+    const blobs = [...p1.blobs, ...p2.blobs];
     const files = blobs
       .map((b) => ({
         url: b.url,
@@ -29,7 +33,11 @@ export async function GET() {
         downloadUrl: b.downloadUrl,
       }))
       .sort((a, b) => +new Date(b.uploadedAt) - +new Date(a.uploadedAt));
-    return NextResponse.json({ files });
+    // dedupe by url
+    const seen = new Set<string>();
+    const unique = files.filter((f) => { if (seen.has(f.url)) return false; seen.add(f.url); return true; });
+    return NextResponse.json({ files: unique });
+
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro ao listar arquivos.";
     return NextResponse.json({ error: message }, { status: 500 });
