@@ -100,9 +100,9 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const loadFiles = useCallback(async () => {
+  const loadFiles = useCallback(async (opts?: { preserveMessages?: boolean }) => {
     setLoading(true);
-    setError(null);
+    if (!opts?.preserveMessages) setError(null);
     try {
       const res = await fetch("/api/files", { cache: "no-store" });
       const data = await res.json();
@@ -194,7 +194,7 @@ export function DashboardClient({ username, isAdmin }: { username: string; isAdm
     setUploading(false); setUploadProgress(null);
     if (ok > 0) setNotice(`${ok} arquivo(s) enviado(s) com sucesso${fail ? `, ${fail} falharam` : ""}.`);
     if (fail > 0 && ok === 0 && !error) setError("Não foi possível enviar os arquivos. Verifique a configuração do Blob na Vercel.");
-    await loadFiles();
+    await loadFiles({ preserveMessages: true });
   }
   function onInputChange(e: React.ChangeEvent<HTMLInputElement>) { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }
   function onDrop(e: React.DragEvent) { e.preventDefault(); setDragOver(false); if (e.dataTransfer.files?.length) uploadFiles(e.dataTransfer.files); }
